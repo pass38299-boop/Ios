@@ -1,0 +1,12 @@
+{
+  "appId": "app.liquios.launcher",
+  "appName": "LiquiOS",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#090b10",
+    "allowMixedContent": false
+  }
+}
