@@ -3,11 +3,16 @@ import {
   Copy,
   Play,
   RotateCcw,
+  ShieldCheck,
   Terminal,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LauncherState } from '../types/launcher';
+import {
+  execShizukuCommand,
+  type NativeShizukuStatus,
+} from '../utils/nativeBridge';
 
 interface LogEntry {
   id: string;
@@ -18,6 +23,8 @@ interface LogEntry {
 interface FlashCommandRunnerProps {
   state: LauncherState;
   shizukuScript: string;
+  nativeStatus: NativeShizukuStatus;
+  onRequestShizuku: () => Promise<void>;
   onPatch: (patch: Partial<LauncherState>) => void;
   onPatchShizuku: (patch: Partial<LauncherState['shizuku']>) => void;
   onAddCustomCommand: (cmd: string) => void;
@@ -50,11 +57,14 @@ const QUICK_FLASH_CMDS: { label: string; cmd: string }[] = [
 export function FlashCommandRunner({
   state,
   shizukuScript,
+  nativeStatus,
+  onRequestShizuku,
   onPatch,
   onPatchShizuku,
   onAddCustomCommand,
   onClearCustomCommands,
 }: FlashCommandRunnerProps) {
+  const canRunReal = nativeStatus.isNative && nativeStatus.permissionGranted;
   const [commandInput, setCommandInput] = useState('');
   const [isFlashing, setIsFlashing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -63,17 +73,31 @@ export function FlashCommandRunner({
     {
       id: 'init-1',
       kind: 'info',
-      text: 'Shizuku preview console ready · Redmi 9 Prime (lancelot, no root)',
-    },
-    {
-      id: 'init-2',
-      kind: 'info',
-      text: 'Dry-run mode previews changes live here. Download .sh to run via rish or adb shell.',
+      text: canRunReal
+        ? `LIVE Shizuku shell connected · ${nativeStatus.deviceModel} (no root)`
+        : nativeStatus.isNative
+        ? `Android APK detected · Grant Shizuku permission to run real shell commands`
+        : 'Web preview mode · Dry-run previews live here; APK runs real Shizuku commands.',
     },
   ]);
 
   const timersRef = useRef<number[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const announcedLiveRef = useRef(canRunReal);
+
+  useEffect(() => {
+    if (canRunReal && !announcedLiveRef.current) {
+      announcedLiveRef.current = true;
+      setLogs((prev) => [
+        ...prev,
+        {
+          id: `live-${Date.now()}`,
+          kind: 'ok',
+          text: `✓ Shizuku connected on ${nativeStatus.deviceModel}. Commands now execute directly on device.`,
+        },
+      ]);
+    }
+  }, [canRunReal, nativeStatus.deviceModel]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -162,19 +186,40 @@ export function FlashCommandRunner({
     return 'Queued command in your Shizuku script backup';
   };
 
-  const handleRunSingle = (raw: string, saveToScript = true) => {
+  const handleRunSingle = async (raw: string, saveToScript = true) => {
     const cmd = raw.trim();
     if (!cmd) return;
     pushLog('cmd', `$ ${cmd}`);
-    const result = applyCommandToPreview(cmd);
-    pushLog('ok', `✓ ${result}`);
+
+    if (canRunReal) {
+      try {
+        const res = await execShizukuCommand(cmd);
+        if (res.stdout) pushLog('ok', res.stdout);
+        if (res.stderr) pushLog('warn', res.stderr);
+        if (res.exitCode === 0) {
+          applyCommandToPreview(cmd);
+          pushLog('ok', '✓ Applied on device (exit 0)');
+        } else {
+          pushLog('warn', `Command exited with code ${res.exitCode}`);
+        }
+      } catch (err) {
+        pushLog(
+          'warn',
+          err instanceof Error ? err.message : 'Shizuku command failed'
+        );
+      }
+    } else {
+      const result = applyCommandToPreview(cmd);
+      pushLog('ok', `✓ [Preview] ${result}`);
+    }
+
     if (saveToScript && !state.customCommands.includes(cmd)) {
       onAddCustomCommand(cmd);
     }
     setCommandInput('');
   };
 
-  const handleFlashAll = () => {
+  const handleFlashAll = async () => {
     if (isFlashing) return;
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
@@ -186,13 +231,40 @@ export function FlashCommandRunner({
 
     setIsFlashing(true);
     setProgress(0);
-    pushLog('info', `Flashing ${executableLines.length} non-root commands in preview...`);
 
+    if (canRunReal) {
+      pushLog('info', `Executing ${executableLines.length} REAL commands via Shizuku...`);
+      for (let idx = 0; idx < executableLines.length; idx++) {
+        const line = executableLines[idx];
+        pushLog('cmd', `$ ${line}`);
+        try {
+          const res = await execShizukuCommand(line);
+          if (res.stdout) pushLog('ok', res.stdout);
+          if (res.stderr) pushLog('warn', res.stderr);
+          if (res.exitCode === 0) {
+            applyCommandToPreview(line);
+          } else {
+            pushLog('warn', `exit ${res.exitCode}`);
+          }
+        } catch (err) {
+          pushLog(
+            'warn',
+            err instanceof Error ? err.message : 'Execution error'
+          );
+        }
+        setProgress(Math.round(((idx + 1) / executableLines.length) * 100));
+      }
+      pushLog('ok', 'Done. Real Shizuku commands applied to your device!');
+      setIsFlashing(false);
+      return;
+    }
+
+    pushLog('info', `Previewing ${executableLines.length} non-root commands (dry-run)...`);
     executableLines.forEach((line, idx) => {
       const timer = window.setTimeout(() => {
         pushLog('cmd', `$ ${line}`);
         if (line === 'id') {
-          pushLog('ok', '✓ uid=2000(shell) gid=2000(shell) [Shizuku simulated]');
+          pushLog('ok', '✓ uid=2000(shell) gid=2000(shell) [Preview]');
         } else {
           const note = applyCommandToPreview(line);
           pushLog('ok', `✓ ${note}`);
@@ -200,10 +272,10 @@ export function FlashCommandRunner({
         const pct = Math.round(((idx + 1) / executableLines.length) * 100);
         setProgress(pct);
         if (idx === executableLines.length - 1) {
-          pushLog('ok', 'Done. All tweaks previewed & ready to download as .sh');
+          pushLog('ok', 'Done. Install the APK or download .sh to apply on device.');
           setIsFlashing(false);
         }
-      }, 180 * (idx + 1));
+      }, 160 * (idx + 1));
       timersRef.current.push(timer);
     });
   };
@@ -268,14 +340,34 @@ export function FlashCommandRunner({
           <button
             type="button"
             disabled={isFlashing}
-            onClick={handleFlashAll}
+            onClick={() => void handleFlashAll()}
             className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-500 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
           >
             <Play size={12} className="fill-current" />
-            <span>{isFlashing ? `Flashing ${progress}%` : 'Flash All'}</span>
+            <span>
+              {isFlashing
+                ? `Flashing ${progress}%`
+                : canRunReal
+                ? 'Apply via Shizuku'
+                : 'Flash All'}
+            </span>
           </button>
         </div>
       </div>
+
+      {nativeStatus.isNative && !nativeStatus.permissionGranted && (
+        <button
+          type="button"
+          onClick={() => void onRequestShizuku()}
+          className="w-full px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-200 text-xs font-medium flex items-center justify-between cursor-pointer"
+        >
+          <span className="flex items-center gap-2">
+            <ShieldCheck size={15} />
+            <span>Grant real Shizuku permission to execute on device</span>
+          </span>
+          <span className="underline font-semibold">Grant</span>
+        </button>
+      )}
 
       {/* Quick one-tap flash chips */}
       <div className="flex flex-wrap gap-1.5">

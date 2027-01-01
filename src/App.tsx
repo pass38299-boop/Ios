@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Grid2x2,
   Layers,
+  Maximize2,
   Moon,
   Palette,
   ShieldCheck,
   Sun,
 } from 'lucide-react';
+import { FullScreenLauncher } from './components/FullScreenLauncher';
 import { IconEditorModal } from './components/IconEditorModal';
 import { PhonePreview } from './components/PhonePreview';
 import { StudioControls } from './components/StudioControls';
@@ -17,6 +19,15 @@ import type {
   StudioTab,
   WidgetConfig,
 } from './types/launcher';
+import {
+  FALLBACK_STATUS,
+  fetchNativeStatus,
+  isNativeAndroidApp,
+  loadInstalledAndroidApps,
+  requestShizukuPermission,
+  type NativeInstalledApp,
+  type NativeShizukuStatus,
+} from './utils/nativeBridge';
 import { buildShizukuScript, downloadTextFile } from './utils/shizukuScript';
 
 const STORAGE_KEY = 'liquios_redmi9prime_state_v1';
@@ -63,8 +74,66 @@ export default function App() {
     const initial = loadInitialState();
     return initial.lockScreen.enabled && initial.lockScreen.lockOnLoad;
   });
+  const [fullScreenMode, setFullScreenMode] = useState<boolean>(() =>
+    isNativeAndroidApp()
+  );
+  const [nativeStatus, setNativeStatus] = useState<NativeShizukuStatus>(
+    FALLBACK_STATUS
+  );
+  const [installedApps, setInstalledApps] = useState<NativeInstalledApp[]>([]);
   const [editingAppId, setEditingAppId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  }, []);
+
+  const refreshNative = useCallback(async () => {
+    const status = await fetchNativeStatus();
+    setNativeStatus(status);
+    if (status.isNative) {
+      if (!sessionStorage.getItem('liquios_native_booted')) {
+        sessionStorage.setItem('liquios_native_booted', '1');
+        setFullScreenMode(true);
+      }
+      try {
+        const apps = await loadInstalledAndroidApps();
+        if (apps.length > 0) setInstalledApps(apps);
+      } catch {
+        // Keep current apps list if query is temporarily unavailable
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshNative();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshNative();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [refreshNative]);
+
+  const handleRequestShizuku = useCallback(async () => {
+    const res = await requestShizukuPermission();
+    if (res.granted) {
+      showToast('Shizuku permission granted');
+    } else if (res.reason === 'not_running') {
+      showToast('Start Shizuku via Wireless Debugging first');
+    } else if (res.reason === 'not_installed') {
+      showToast('Install Shizuku app on your phone first');
+    } else if (res.reason === 'web_preview') {
+      showToast('Install the APK to prompt real Shizuku permission');
+    } else {
+      showToast('Shizuku permission denied');
+    }
+    await refreshNative();
+  }, [refreshNative, showToast]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', state.darkMode);
@@ -77,13 +146,6 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [state]);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 2400);
-  };
 
   const previewIsDark =
     state.previewDarkOverride === 'sync'
@@ -260,14 +322,24 @@ export default function App() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => patchState({ darkMode: !state.darkMode })}
-            className="self-start md:self-auto px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {state.darkMode ? <Sun size={14} /> : <Moon size={14} />}
-            <span>{state.darkMode ? 'Light mode' : 'Dark mode'}</span>
-          </button>
+          <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
+            <button
+              type="button"
+              onClick={() => setFullScreenMode(true)}
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-500 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Maximize2 size={14} />
+              <span>Full-Screen Launcher</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => patchState({ darkMode: !state.darkMode })}
+              className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {state.darkMode ? <Sun size={14} /> : <Moon size={14} />}
+              <span>{state.darkMode ? 'Light mode' : 'Dark mode'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Main Studio Workspace Grid */}
@@ -311,6 +383,10 @@ export default function App() {
               setActiveTab={setActiveTab}
               state={state}
               previewIsDark={previewIsDark}
+              nativeStatus={nativeStatus}
+              onRequestShizuku={handleRequestShizuku}
+              onRefreshNativeStatus={refreshNative}
+              onOpenFullScreen={() => setFullScreenMode(true)}
               onPatch={patchState}
               onPatchShizuku={patchShizuku}
               onPatchLockScreen={patchLockScreen}
@@ -412,6 +488,34 @@ export default function App() {
           previewIsDark={previewIsDark}
           onUpdate={updateApp}
           onClose={() => setEditingAppId(null)}
+        />
+      )}
+
+      {/* Full-Screen Real iOS 27 Liquid Glass Launcher Mode */}
+      {fullScreenMode && (
+        <FullScreenLauncher
+          state={state}
+          previewIsDark={previewIsDark}
+          nativeStatus={nativeStatus}
+          installedApps={installedApps}
+          isLocked={isLocked}
+          onLock={() => {
+            if (!state.lockScreen.enabled) {
+              patchLockScreen({ enabled: true });
+            }
+            setIsLocked(true);
+          }}
+          onUnlock={() => {
+            setIsLocked(false);
+            showToast('Phone unlocked');
+          }}
+          onRequestShizuku={handleRequestShizuku}
+          onOpenCustomizer={(tab) => {
+            if (tab) setActiveTab(tab);
+            setFullScreenMode(false);
+          }}
+          onToggleDark={handleTogglePreviewDark}
+          onCycleAnimProfile={handleCycleAnimProfile}
         />
       )}
 

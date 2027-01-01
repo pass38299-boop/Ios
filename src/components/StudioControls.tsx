@@ -36,6 +36,12 @@ import {
   buildShizukuScript,
   downloadTextFile,
 } from '../utils/shizukuScript';
+import {
+  openAndroidSettings,
+  openHomeLauncherPicker,
+  openShizukuManager,
+  type NativeShizukuStatus,
+} from '../utils/nativeBridge';
 import { AppGlyphTile } from './AppGlyphIcon';
 import { FlashCommandRunner } from './FlashCommandRunner';
 
@@ -44,6 +50,10 @@ interface StudioControlsProps {
   setActiveTab: (tab: StudioTab) => void;
   state: LauncherState;
   previewIsDark: boolean;
+  nativeStatus: NativeShizukuStatus;
+  onRequestShizuku: () => Promise<void>;
+  onRefreshNativeStatus: () => Promise<void>;
+  onOpenFullScreen: () => void;
   onPatch: (patch: Partial<LauncherState>) => void;
   onPatchShizuku: (patch: Partial<LauncherState['shizuku']>) => void;
   onPatchLockScreen: (patch: Partial<LauncherState['lockScreen']>) => void;
@@ -69,6 +79,10 @@ export function StudioControls({
   setActiveTab,
   state,
   previewIsDark,
+  nativeStatus,
+  onRequestShizuku,
+  onRefreshNativeStatus,
+  onOpenFullScreen,
   onPatch,
   onPatchShizuku,
   onPatchLockScreen,
@@ -793,6 +807,82 @@ export function StudioControls({
                 </p>
               </div>
 
+              <div className="rounded-xl p-4 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {nativeStatus.isNative
+                        ? `${nativeStatus.deviceModel} · Android ${nativeStatus.androidVersion}`
+                        : 'Web Studio Preview'}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {nativeStatus.isNative
+                        ? `Shizuku: ${
+                            nativeStatus.permissionGranted
+                              ? 'Connected & Granted'
+                              : nativeStatus.shizukuRunning
+                              ? 'Running (Needs Permission)'
+                              : nativeStatus.shizukuInstalled
+                              ? 'Installed (Not Running)'
+                              : 'Not Installed'
+                          }`
+                        : 'Real Shizuku permission popup & app launching activate inside the Android APK.'}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {nativeStatus.isNative && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void onRequestShizuku()}
+                          className="px-3.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-500 cursor-pointer"
+                        >
+                          {nativeStatus.permissionGranted
+                            ? 'Permission Granted'
+                            : 'Grant Shizuku Permission'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openShizukuManager()}
+                          className="px-3 py-2 rounded-lg text-xs font-medium bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer"
+                        >
+                          Open Shizuku
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openHomeLauncherPicker()}
+                          className="px-3 py-2 rounded-lg text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 cursor-pointer"
+                        >
+                          Set Default Home
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openAndroidSettings('developer')}
+                          className="px-3 py-2 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          Dev Options
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void onRefreshNativeStatus()}
+                          className="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                        >
+                          Refresh
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onOpenFullScreen}
+                      className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Open Full-Screen Launcher
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-slate-200/80 dark:border-slate-800 text-xs">
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white">
@@ -904,6 +994,8 @@ export function StudioControls({
             <FlashCommandRunner
               state={state}
               shizukuScript={shizukuScript}
+              nativeStatus={nativeStatus}
+              onRequestShizuku={onRequestShizuku}
               onPatch={onPatch}
               onPatchShizuku={onPatchShizuku}
               onAddCustomCommand={onAddCustomCommand}

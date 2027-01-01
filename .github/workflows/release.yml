@@ -79,23 +79,82 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Register LiquiOS as an Android Home Launcher
+      - name: Inject native ShizukuBridgePlugin, MainActivity, Shizuku API & Launcher Manifest
         shell: bash
         run: |
+          # Copy real native Java classes
+          mkdir -p android/app/src/main/java/app/liquios/launcher
+          cp native-android/ShizukuBridgePlugin.java android/app/src/main/java/app/liquios/launcher/ShizukuBridgePlugin.java
+          cp native-android/MainActivity.java android/app/src/main/java/app/liquios/launcher/MainActivity.java
+
+          # Add Shizuku dependencies + mavenCentral to android/app/build.gradle
           python3 - <<'PY'
           from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          text = manifest.read_text(encoding="utf-8")
-          marker = '<category android:name="android.intent.category.LAUNCHER" />'
-          home_cats = (
-              marker
-              + '\n                <category android:name="android.intent.category.HOME" />'
-              + '\n                <category android:name="android.intent.category.DEFAULT" />'
-          )
-          if 'android.intent.category.HOME' not in text and marker in text:
-              text = text.replace(marker, home_cats, 1)
-          manifest.write_text(text, encoding="utf-8")
-          print("Updated AndroidManifest.xml with HOME launcher intent filter.")
+
+          gradle_path = Path("android/app/build.gradle")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          if "dev.rikka.shizuku:api" not in gradle:
+              marker = "dependencies {"
+              addition = (
+                  "dependencies {\n"
+                  "    implementation 'dev.rikka.shizuku:api:13.1.5'\n"
+                  "    implementation 'dev.rikka.shizuku:provider:13.1.5'"
+              )
+              if marker in gradle:
+                  gradle = gradle.replace(marker, addition, 1)
+          gradle_path.write_text(gradle, encoding="utf-8")
+          print("Injected Shizuku API 13.1.5 dependencies into android/app/build.gradle")
+
+          # Patch AndroidManifest.xml with ShizukuProvider, QUERY_ALL_PACKAGES, and HOME launcher intent
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = manifest_path.read_text(encoding="utf-8")
+
+          # 1. Permissions + queries before <application
+          perms = ""
+          if "android.permission.QUERY_ALL_PACKAGES" not in manifest:
+              perms += '    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />\n'
+          if "moe.shizuku.manager.permission.API_V23" not in manifest:
+              perms += '    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />\n'
+          if "<queries>" not in manifest:
+              perms += (
+                  "    <queries>\n"
+                  '        <package android:name="moe.shizuku.privileged.api" />\n'
+                  "        <intent>\n"
+                  '            <action android:name="android.intent.action.MAIN" />\n'
+                  '            <category android:name="android.intent.category.LAUNCHER" />\n'
+                  "        </intent>\n"
+                  "    </queries>\n"
+              )
+          if perms and "<application" in manifest:
+              manifest = manifest.replace("<application", perms + "    <application", 1)
+
+          # 2. HOME launcher category
+          launcher_marker = '<category android:name="android.intent.category.LAUNCHER" />'
+          if "android.intent.category.HOME" not in manifest and launcher_marker in manifest:
+              manifest = manifest.replace(
+                  launcher_marker,
+                  launcher_marker
+                  + '\n                <category android:name="android.intent.category.HOME" />'
+                  + '\n                <category android:name="android.intent.category.DEFAULT" />',
+                  1,
+              )
+
+          # 3. ShizukuProvider inside </application>
+          if "rikka.shizuku.ShizukuProvider" not in manifest and "</application>" in manifest:
+              provider_xml = (
+                  '        <provider\n'
+                  '            android:name="rikka.shizuku.ShizukuProvider"\n'
+                  '            android:authorities="${applicationId}.shizuku"\n'
+                  '            android:multiprocess="false"\n'
+                  '            android:enabled="true"\n'
+                  '            android:exported="true"\n'
+                  '            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />\n'
+                  '    </application>'
+              )
+              manifest = manifest.replace("</application>", provider_xml, 1)
+
+          manifest_path.write_text(manifest, encoding="utf-8")
+          print("Patched AndroidManifest.xml with ShizukuProvider, permissions, queries, and HOME launcher filter.")
           PY
 
       - name: Build Android APK (Debug, ready to install)
@@ -138,13 +197,20 @@ jobs:
           generate_release_notes: true
           make_latest: true
           body: |
-            Installable Android APK for **LiquiOS** (Redmi 9 Prime ready).
+            Installable **LiquiOS** Android APK with **real native Shizuku integration** and **full-screen iOS 27 Liquid Glass Launcher** mode (tuned for Redmi 9 Prime).
 
-            ### Install Instructions
-            1. Download `LiquiOS-${{ steps.version.outputs.tag }}.apk` below.
-            2. Open it on your Redmi 9 Prime (allow **Install from unknown sources** if prompted).
-            3. Default lock-screen preview PIN: `2700` (changeable inside **Theme → Lock Screen & PIN Passcode**).
-            4. Optional: Use the generated `.sh` script inside the **Shizuku** tab to apply non-root animations and DPI tweaks via Shizuku (`rish`) or ADB.
+            ### What is Real in This Build
+            - Real `Shizuku.requestPermission` popup (requires Shizuku running via Wireless Debugging)
+            - Real `Shizuku.newProcess` privileged shell execution (`uid 2000`, no root)
+            - Real installed app list & icons via Android `PackageManager` + real app launching
+            - Full-screen edge-to-edge iOS 27 Liquid Glass home screen with lock screen PIN (`2700` default)
+            - Selectable Android Default Home Launcher (`HOME` intent filter)
+
+            ### Setup Steps on Redmi 9 Prime
+            1. Install `LiquiOS-${{ steps.version.outputs.tag }}.apk`.
+            2. Start **Shizuku** via **Developer Options → Wireless Debugging**.
+            3. Open **LiquiOS** → enter PIN `2700` → tap **Grant** on the Shizuku banner to authorize.
+            4. Tap **Studio → Shizuku → Set Default Home** to make LiquiOS your phone's launcher.
           files: |
             release-assets/*.apk
             release-assets/*-SHA256SUMS.txt
