@@ -1,0 +1,336 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  :not(.dark) {
+    color-scheme: light;
+  }
+}
+
+/* Smooth spring & optical curves tuned for 60Hz Redmi 9 Prime feel */
+@keyframes iconWiggle {
+  0% { transform: rotate(-1.3deg) translateY(0px); }
+  50% { transform: rotate(1.3deg) translateY(-1px); }
+  100% { transform: rotate(-1.3deg) translateY(0px); }
+}
+
+@keyframes pageEnterRight {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pageEnterLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes controlPanelDrop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pinShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-10px, 0, 0); }
+  40% { transform: translate3d(10px, 0, 0); }
+  60% { transform: translate3d(-7px, 0, 0); }
+  80% { transform: translate3d(6px, 0, 0); }
+}
+
+@keyframes lockReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes unlockLockPop {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  45% { transform: scale(1.18) translate3d(0, -3px, 0); opacity: 1; }
+  100% { transform: scale(1) translate3d(0, -6px, 0); opacity: 1; }
+}
+
+@keyframes unlockRingBurst {
+  0% { transform: scale(0.8); opacity: 0.65; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+
+@keyframes unlockWidgetSettle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.94);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes unlockIconFlyIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.82);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes unlockDockRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes unlockWallpaperSettle {
+  0% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1.04);
+  }
+}
+
+.animate-wiggle {
+  animation: iconWiggle 0.32s ease-in-out infinite;
+}
+
+.animate-page-right {
+  animation: pageEnterRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-page-left {
+  animation: pageEnterLeft 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-control-drop {
+  animation: controlPanelDrop 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pin-shake {
+  animation: pinShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-lock-reveal {
+  animation: lockReveal 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-unlock-pop {
+  animation: unlockLockPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-unlock-ring {
+  animation: unlockRingBurst 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-unlock-widget {
+  animation: unlockWidgetSettle var(--unlock-dur, 420ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-unlock-icon {
+  animation: unlockIconFlyIn var(--unlock-dur, 420ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-unlock-dock {
+  animation: unlockDockRise var(--unlock-dur, 460ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-unlock-wallpaper {
+  animation: unlockWallpaperSettle 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Custom sleek range sliders */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.18);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.18);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+/* Mask shape helpers */
+.mask-squircle {
+  border-radius: 26%;
+}
+
+.mask-superellipse {
+  clip-path: polygon(
+    50% 0%, 80% 4%, 96% 20%, 100% 50%,
+    96% 80%, 80% 96%, 50% 100%, 20% 96%,
+    4% 80%, 0% 50%, 4% 20%, 20% 4%
+  );
+  border-radius: 36%;
+}
+
+/* Liquid Glass Optical Highlight */
+.liquid-glass-surface {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease;
+}
+
+.liquid-glass-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, var(--rim-opacity, 0.42)) 0%,
+    rgba(255, 255, 255, calc(var(--rim-opacity, 0.42) * 0.22)) 30%,
+    rgba(255, 255, 255, 0) 58%,
+    rgba(255, 255, 255, calc(var(--rim-opacity, 0.42) * 0.18)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, var(--spec-top, 0.65)),
+    inset 0 -1px 0 rgba(255, 255, 255, calc(var(--spec-top, 0.65) * 0.24));
+}
+
+/* Subtle scrollbar styling for code blocks and lists */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wiggle,
+  .animate-page-right,
+  .animate-page-left,
+  .animate-sheet-up,
+  .animate-control-drop,
+  .animate-pin-shake,
+  .animate-lock-reveal,
+  .animate-unlock-pop,
+  .animate-unlock-ring,
+  .animate-unlock-widget,
+  .animate-unlock-icon,
+  .animate-unlock-dock,
+  .animate-unlock-wallpaper {
+    animation: none !important;
+  }
+
+  .liquid-glass-surface {
+    transition: none !important;
+  }
+}

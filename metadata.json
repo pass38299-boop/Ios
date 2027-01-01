@@ -1,0 +1,6 @@
+{
+  "name": "LiquiOS",
+  "description": "Interactive iOS 27 Liquid Glass launcher customizer, icon pack masker, widget grid designer, and non-root Shizuku setup studio tuned for Redmi 9 Prime.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
